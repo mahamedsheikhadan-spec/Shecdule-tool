@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block title %}{{ ticket.ticket_number }} — IT Helpdesk{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mt-4 mb-3">
+  <a href="{{ url_for('main.ticket_list') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h4 class="fw-bold mb-0 me-2">{{ ticket.ticket_number }}</h4>
+  <span class="badge {{ ticket.priority_badge() }}">{{ ticket.priority }}</span>
+  <span class="badge {{ ticket.status_badge() }}">{{ ticket.status }}</span>
+  {% if ticket.escalated %}
+    <span class="badge bg-dark"><i class="bi bi-arrow-up-circle me-1"></i>Escalated</span>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+
+  <!-- Left: ticket info -->
+  <div class="col-12 col-lg-8">
+
+    <!-- Details card -->
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white border-0 fw-semibold py-3">
+        <i class="bi bi-info-circle-fill me-2 text-primary"></i>Ticket Details
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4 text-muted small">Ticket Number</dt>
+          <dd class="col-sm-8 fw-semibold">{{ ticket.ticket_number }}</dd>
+
+          <dt class="col-sm-4 text-muted small">Store Location</dt>
+          <dd class="col-sm-8">{{ ticket.store_location }}</dd>
+
+          <dt class="col-sm-4 text-muted small">Submitted By</dt>
+          <dd class="col-sm-8">{{ ticket.submitter_name }}</dd>
+
+          <dt class="col-sm-4 text-muted small">Category</dt>
+          <dd class="col-sm-8">{{ ticket.category }}</dd>
+
+          <dt class="col-sm-4 text-muted small">Priority</dt>
+          <dd class="col-sm-8">
+            <span class="badge {{ ticket.priority_badge() }}">{{ ticket.priority }}</span>
+          </dd>
+
+          <dt class="col-sm-4 text-muted small">Status</dt>
+          <dd class="col-sm-8">
+            <span class="badge {{ ticket.status_badge() }}">{{ ticket.status }}</span>
+          </dd>
+
+          <dt class="col-sm-4 text-muted small">Opened</dt>
+          <dd class="col-sm-8">
+            {{ ticket.created_at.strftime('%b %d, %Y %I:%M %p') }}
+            <span class="text-muted ms-1">({{ ticket.age_display() }} ago)</span>
+          </dd>
+
+          {% if ticket.resolved_at %}
+          <dt class="col-sm-4 text-muted small">Resolved</dt>
+          <dd class="col-sm-8">{{ ticket.resolved_at.strftime('%b %d, %Y %I:%M %p') }}</dd>
+          {% endif %}
+
+          {% if ticket.vendor_ticket_number %}
+          <dt class="col-sm-4 text-muted small">Vendor Ticket</dt>
+          <dd class="col-sm-8 fw-semibold text-info">{{ ticket.vendor_ticket_number }}</dd>
+          {% endif %}
+        </dl>
+
+        <hr>
+        <h6 class="fw-semibold text-muted mb-2">Description</h6>
+        <p class="mb-0" style="white-space: pre-wrap;">{{ ticket.description }}</p>
+      </div>
+    </div>
+
+    <!-- Troubleshooting & Escalation card -->
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white border-0 fw-semibold py-3 d-flex align-items-center justify-content-between">
+        <span>
+          <i class="bi bi-tools me-2 text-warning"></i>Troubleshooting &amp; Escalation
+        </span>
+        {% if ticket.escalated %}
+          <span class="badge bg-dark"><i class="bi bi-arrow-up-circle me-1"></i>Escalated to Vendor</span>
+        {% elif ticket.can_escalate() %}
+          <span class="badge bg-success">Ready to Escalate</span>
+        {% else %}
+          <span class="badge bg-secondary">Fill below to escalate</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('main.update_ticket', ticket_id=ticket.id) }}">
+          <!-- Hidden status passthrough so this form doesn't change status -->
+          <input type="hidden" name="status" value="{{ ticket.status }}">
+
+          <div class="mb-3">
+            <label for="troubleshooting_notes" class="form-label fw-semibold">
+              Troubleshooting Notes
+              {% if not ticket.troubleshooting_notes %}
+                <span class="text-danger">*</span>
+              {% endif %}
+            </label>
+            <textarea id="troubleshooting_notes" name="troubleshooting_notes"
+                      class="form-control" rows="4"
+                      placeholder="Document all troubleshooting steps taken before escalation…"
+                      {% if ticket.escalated %}readonly{% endif %}>{{ ticket.troubleshooting_notes or '' }}</textarea>
+          </div>
+
+          <div class="mb-3">
+            <label for="vendor_ticket_number" class="form-label fw-semibold">
+              Vendor Ticket Number
+              {% if not ticket.vendor_ticket_number %}
+                <span class="text-danger">*</span>
+              {% endif %}
+            </label>
+            <input type="text" id="vendor_ticket_number" name="vendor_ticket_number"
+                   class="form-control"
+                   placeholder="e.g. VND-20240601-0042"
+                   value="{{ ticket.vendor_ticket_number or '' }}"
+                   {% if ticket.escalated %}readonly{% endif %}>
+          </div>
+
+          {% if not ticket.escalated %}
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="submit" class="btn btn-outline-primary btn-sm">
+              <i class="bi bi-save me-1"></i>Save Notes
+            </button>
+          </div>
+          {% endif %}
+        </form>
+
+        {% if not ticket.escalated %}
+        <hr class="my-3">
+        <form method="POST" action="{{ url_for('main.escalate_ticket', ticket_id=ticket.id) }}">
+          <input type="hidden" name="troubleshooting_notes" value="{{ ticket.troubleshooting_notes or '' }}">
+          <input type="hidden" name="vendor_ticket_number" value="{{ ticket.vendor_ticket_number or '' }}">
+          <div class="d-flex align-items-center gap-3">
+            <button type="submit"
+                    class="btn btn-warning fw-semibold"
+                    {% if not ticket.can_escalate() %}
+                      title="Complete Troubleshooting Notes and Vendor Ticket Number first"
+                    {% endif %}>
+              <i class="bi bi-arrow-up-circle-fill me-1"></i>Escalate to Vendor
+            </button>
+            {% if not ticket.can_escalate() %}
+              <small class="text-muted">
+                <i class="bi bi-lock-fill me-1"></i>
+                Requires troubleshooting notes &amp; vendor ticket number.
+              </small>
+            {% endif %}
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Notes / Activity -->
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white border-0 fw-semibold py-3">
+        <i class="bi bi-chat-left-text-fill me-2 text-primary"></i>
+        Activity &amp; Notes
+        <span class="badge bg-secondary ms-1">{{ notes | length }}</span>
+      </div>
+      <div class="card-body">
+
+        <!-- Add note form -->
+        <form method="POST" action="{{ url_for('main.add_note', ticket_id=ticket.id) }}" class="mb-4">
+          <div class="mb-2">
+            <input type="text" name="created_by" class="form-control form-control-sm"
+                   placeholder="Your name" required>
+          </div>
+          <div class="mb-2">
+            <textarea name="note" class="form-control form-control-sm" rows="2"
+                      placeholder="Add an internal note…" required></textarea>
+          </div>
+          <button type="submit" class="btn btn-sm btn-primary">
+            <i class="bi bi-plus-circle me-1"></i>Add Note
+          </button>
+        </form>
+
+        <!-- Notes list -->
+        {% if notes %}
+          <div class="timeline">
+            {% for note in notes %}
+            <div class="d-flex gap-3 mb-3">
+              <div class="avatar-circle bg-primary-subtle text-primary fw-bold flex-shrink-0">
+                {{ note.created_by[0].upper() }}
+              </div>
+              <div class="flex-grow-1">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                  <span class="fw-semibold small">{{ note.created_by }}</span>
+                  <span class="text-muted" style="font-size:.75rem">
+                    {{ note.created_at.strftime('%b %d, %Y %I:%M %p') }}
+                  </span>
+                </div>
+                <div class="bg-light rounded p-2 small" style="white-space:pre-wrap;">{{ note.note }}</div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted text-center py-3 mb-0">No notes yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Right: actions -->
+  <div class="col-12 col-lg-4">
+
+    <!-- Status update -->
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white border-0 fw-semibold py-3">
+        <i class="bi bi-arrow-left-right me-2 text-primary"></i>Update Status
+      </div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('main.update_ticket', ticket_id=ticket.id) }}">
+          <!-- Preserve escalation fields -->
+          <input type="hidden" name="troubleshooting_notes" value="{{ ticket.troubleshooting_notes or '' }}">
+          <input type="hidden" name="vendor_ticket_number" value="{{ ticket.vendor_ticket_number or '' }}">
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Current Status</label>
+            <div class="mb-2">
+              <span class="badge {{ ticket.status_badge() }} fs-6 px-3 py-2">{{ ticket.status }}</span>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="status" class="form-label small fw-semibold">Change To</label>
+            <select id="status" name="status" class="form-select">
+              {% for s in statuses %}
+                <option value="{{ s }}" {% if s == ticket.status %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="d-grid">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-check2-circle me-1"></i>Update Status
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Quick info -->
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white border-0 fw-semibold py-3">
+        <i class="bi bi-clock-fill me-2 text-muted"></i>Timeline
+      </div>
+      <ul class="list-group list-group-flush small">
+        <li class="list-group-item d-flex justify-content-between">
+          <span class="text-muted">Opened</span>
+          <span>{{ ticket.created_at.strftime('%b %d %I:%M %p') }}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span class="text-muted">Last Updated</span>
+          <span>{{ ticket.updated_at.strftime('%b %d %I:%M %p') }}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span class="text-muted">Age</span>
+          <span class="fw-semibold
+            {% if ticket.age_hours() >= 72 and ticket.status != 'Resolved' %}text-danger
+            {% elif ticket.age_hours() >= 48 and ticket.status != 'Resolved' %}text-warning{% endif %}">
+            {{ ticket.age_display() }}
+          </span>
+        </li>
+        {% if ticket.resolved_at %}
+        <li class="list-group-item d-flex justify-content-between">
+          <span class="text-muted">Resolved</span>
+          <span class="text-success">{{ ticket.resolved_at.strftime('%b %d %I:%M %p') }}</span>
+        </li>
+        {% endif %}
+        <li class="list-group-item d-flex justify-content-between">
+          <span class="text-muted">Escalated</span>
+          <span>
+            {% if ticket.escalated %}
+              <i class="bi bi-check-circle-fill text-success"></i> Yes
+            {% else %}
+              <i class="bi bi-x-circle text-muted"></i> No
+            {% endif %}
+          </span>
+        </li>
+      </ul>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

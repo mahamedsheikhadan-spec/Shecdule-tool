@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; color: #333; background: #f5f5f5; margin: 0; padding: 0; }
+    .wrapper { max-width: 700px; margin: 24px auto; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+    .header { background: #0d6efd; color: #fff; padding: 24px 32px; }
+    .header h1 { margin: 0; font-size: 22px; }
+    .header p  { margin: 4px 0 0; opacity: .85; font-size: 14px; }
+    .body { padding: 24px 32px; }
+    .stat-row { display: flex; gap: 16px; margin-bottom: 24px; }
+    .stat { flex: 1; border-radius: 8px; padding: 16px; text-align: center; }
+    .stat-num { font-size: 32px; font-weight: bold; line-height: 1; }
+    .stat-lbl { font-size: 13px; margin-top: 4px; }
+    .s-open  { background: #fff5f5; color: #dc3545; }
+    .s-prog  { background: #fffbf0; color: #fd7e14; }
+    .s-done  { background: #f0fff4; color: #198754; }
+    h2 { font-size: 16px; border-bottom: 2px solid #e9ecef; padding-bottom: 8px; margin-top: 24px; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #f8f9fa; text-align: left; padding: 8px 10px; font-weight: 600; }
+    td { padding: 8px 10px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    .b-critical { background:#dc3545; color:#fff; }
+    .b-high     { background:#ffc107; color:#212529; }
+    .b-medium   { background:#0dcaf0; color:#212529; }
+    .b-low      { background:#6c757d; color:#fff; }
+    .b-open     { background:#dc3545; color:#fff; }
+    .b-prog     { background:#ffc107; color:#212529; }
+    .b-done     { background:#198754; color:#fff; }
+    .aging-table td.warn  { color: #fd7e14; font-weight: bold; }
+    .aging-table td.crit  { color: #dc3545; font-weight: bold; }
+    .footer { background: #f8f9fa; padding: 16px 32px; font-size: 12px; color: #6c757d; text-align: center; }
+    .no-tickets { color: #6c757d; font-style: italic; font-size: 13px; }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <div class="header">
+    <h1>🎧 IT Helpdesk Daily Recap</h1>
+    <p>{{ report_date.strftime('%A, %B %d, %Y') }}</p>
+  </div>
+
+  <div class="body">
+
+    <!-- Summary stats -->
+    <div class="stat-row">
+      <div class="stat s-open">
+        <div class="stat-num">{{ open_tickets | length }}</div>
+        <div class="stat-lbl">Open</div>
+      </div>
+      <div class="stat s-prog">
+        <div class="stat-num">{{ in_progress_tickets | length }}</div>
+        <div class="stat-lbl">In Progress</div>
+      </div>
+      <div class="stat s-done">
+        <div class="stat-num">{{ resolved_today | length }}</div>
+        <div class="stat-lbl">Resolved Today</div>
+      </div>
+    </div>
+
+    <!-- Open tickets -->
+    <h2>🔴 Open Tickets ({{ open_tickets | length }})</h2>
+    {% if open_tickets %}
+    <table>
+      <tr>
+        <th>Ticket #</th><th>Location</th><th>Category</th><th>Priority</th><th>Age</th>
+      </tr>
+      {% for t in open_tickets %}
+      <tr>
+        <td>{{ t.ticket_number }}</td>
+        <td>{{ t.store_location }}</td>
+        <td>{{ t.category }}</td>
+        <td>
+          <span class="badge b-{{ t.priority | lower }}">{{ t.priority }}</span>
+        </td>
+        <td>{{ t.age_display() }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+      <p class="no-tickets">No open tickets.</p>
+    {% endif %}
+
+    <!-- In Progress -->
+    <h2>🟡 In Progress ({{ in_progress_tickets | length }})</h2>
+    {% if in_progress_tickets %}
+    <table>
+      <tr>
+        <th>Ticket #</th><th>Location</th><th>Category</th><th>Priority</th><th>Age</th>
+      </tr>
+      {% for t in in_progress_tickets %}
+      <tr>
+        <td>{{ t.ticket_number }}</td>
+        <td>{{ t.store_location }}</td>
+        <td>{{ t.category }}</td>
+        <td>
+          <span class="badge b-{{ t.priority | lower }}">{{ t.priority }}</span>
+        </td>
+        <td>{{ t.age_display() }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+      <p class="no-tickets">No in-progress tickets.</p>
+    {% endif %}
+
+    <!-- Resolved Today -->
+    <h2>✅ Resolved Today ({{ resolved_today | length }})</h2>
+    {% if resolved_today %}
+    <table>
+      <tr>
+        <th>Ticket #</th><th>Location</th><th>Category</th><th>Resolved At</th>
+      </tr>
+      {% for t in resolved_today %}
+      <tr>
+        <td>{{ t.ticket_number }}</td>
+        <td>{{ t.store_location }}</td>
+        <td>{{ t.category }}</td>
+        <td>{{ t.resolved_at.strftime('%I:%M %p') if t.resolved_at else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+      <p class="no-tickets">No tickets resolved today.</p>
+    {% endif %}
+
+    <!-- Aging report -->
+    <h2>⏳ Ticket Aging Report</h2>
+    <table class="aging-table">
+      <tr>
+        <th>Threshold</th><th>Ticket Count</th>
+      </tr>
+      <tr>
+        <td>Over 24 hours</td>
+        <td class="{% if aging_24 | length > 0 %}warn{% endif %}">{{ aging_24 | length }}</td>
+      </tr>
+      <tr>
+        <td>Over 48 hours</td>
+        <td class="{% if aging_48 | length > 0 %}warn{% endif %}">{{ aging_48 | length }}</td>
+      </tr>
+      <tr>
+        <td>Over 72 hours</td>
+        <td class="{% if aging_72 | length > 0 %}crit{% endif %}">{{ aging_72 | length }}</td>
+      </tr>
+    </table>
+
+    {% if aging_72 %}
+    <p style="margin-top:12px;color:#dc3545;font-size:13px;">
+      ⚠️ <strong>{{ aging_72 | length }} ticket(s) over 72 hours</strong> — immediate attention required.
+    </p>
+    {% endif %}
+
+  </div>
+
+  <div class="footer">
+    This is an automated daily recap from IT Helpdesk.<br>
+    Report generated {{ report_date.strftime('%B %d, %Y') }}.
+  </div>
+
+</div>
+</body>
+</html>

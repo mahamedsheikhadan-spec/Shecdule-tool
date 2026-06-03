@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Submit Ticket — IT Helpdesk{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+  <div class="col-12 col-md-8 col-lg-6">
+
+    <div class="d-flex align-items-center mb-4">
+      <a href="{{ url_for('main.dashboard') }}" class="btn btn-sm btn-outline-secondary me-3">
+        <i class="bi bi-arrow-left"></i>
+      </a>
+      <h4 class="fw-bold mb-0"><i class="bi bi-plus-circle-fill me-2 text-primary"></i>Submit New Ticket</h4>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('main.new_ticket') }}" novalidate>
+
+          <!-- Store Location -->
+          <div class="mb-3">
+            <label for="store_location" class="form-label fw-semibold">
+              Store Location <span class="text-danger">*</span>
+            </label>
+            <input type="text" id="store_location" name="store_location"
+                   class="form-control"
+                   placeholder="e.g. Store #42 — Downtown"
+                   value="{{ form_data.get('store_location', '') }}"
+                   required>
+            <div class="form-text">Enter the store name or number.</div>
+          </div>
+
+          <!-- Submitter Name -->
+          <div class="mb-3">
+            <label for="submitter_name" class="form-label fw-semibold">
+              Your Name <span class="text-danger">*</span>
+            </label>
+            <input type="text" id="submitter_name" name="submitter_name"
+                   class="form-control"
+                   placeholder="Full name"
+                   value="{{ form_data.get('submitter_name', '') }}"
+                   required>
+          </div>
+
+          <!-- Category -->
+          <div class="mb-3">
+            <label for="category" class="form-label fw-semibold">
+              Issue Category <span class="text-danger">*</span>
+            </label>
+            <select id="category" name="category" class="form-select" required>
+              <option value="">— Select a category —</option>
+              {% for cat in categories %}
+                <option value="{{ cat }}"
+                  {% if form_data.get('category') == cat %}selected{% endif %}>
+                  {{ cat }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Auto-priority preview -->
+          <div id="priority-preview" class="mb-3 d-none">
+            <div class="alert alert-info py-2 mb-0 d-flex align-items-center gap-2">
+              <i class="bi bi-tag-fill"></i>
+              <span>Auto-assigned priority: <strong id="priority-label"></strong></span>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="mb-4">
+            <label for="description" class="form-label fw-semibold">
+              Issue Description <span class="text-danger">*</span>
+            </label>
+            <textarea id="description" name="description"
+                      class="form-control" rows="5"
+                      placeholder="Describe the issue in detail. Include any error messages, affected systems, and steps already tried."
+                      required>{{ form_data.get('description', '') }}</textarea>
+          </div>
+
+          <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+            <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary fw-semibold px-4">
+              <i class="bi bi-send-fill me-1"></i>Submit Ticket
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+
+    <!-- Priority reference card -->
+    <div class="card border-0 shadow-sm mt-3">
+      <div class="card-header bg-light border-0 py-2">
+        <small class="fw-semibold text-muted"><i class="bi bi-info-circle me-1"></i>Priority Auto-Assignment</small>
+      </div>
+      <ul class="list-group list-group-flush small">
+        {% for cat, pri in priority_map.items() %}
+        <li class="list-group-item d-flex justify-content-between py-2">
+          <span class="text-muted">{{ cat }}</span>
+          <span class="badge
+            {% if pri == 'Critical' %}bg-danger
+            {% elif pri == 'High' %}bg-warning text-dark
+            {% elif pri == 'Medium' %}bg-info text-dark
+            {% else %}bg-secondary{% endif %}">
+            {{ pri }}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const priorityMap = {{ priority_map | tojson }};
+  const categoryEl = document.getElementById('category');
+  const preview    = document.getElementById('priority-preview');
+  const label      = document.getElementById('priority-label');
+
+  const colorMap = {
+    Critical: 'danger', High: 'warning', Medium: 'info', Low: 'secondary'
+  };
+
+  function updatePriority() {
+    const pri = priorityMap[categoryEl.value] || '';
+    if (pri) {
+      label.textContent = pri;
+      preview.className = `mb-3 alert alert-${colorMap[pri] || 'secondary'} py-2 d-flex align-items-center gap-2`;
+    } else {
+      preview.className = 'mb-3 d-none';
+    }
+  }
+
+  categoryEl.addEventListener('change', updatePriority);
+  updatePriority();
+</script>
+{% endblock %}
